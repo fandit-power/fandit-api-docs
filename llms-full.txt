@@ -1,6 +1,6 @@
 # Documentación técnica de la API de FANDIT (referencia única)
 
-Este documento reúne en un solo archivo continuo toda la documentación técnica de la API REST v2 de FANDIT (y los endpoints legacy v1 de Single Sign-On), pensado para ser leído de un tirón por un LLM sin depender de navegación entre páginas. Cubre: autenticación, manejo de errores, paginación, y la referencia completa de los 46 endpoints agrupados por bloque funcional (Filtros, Autenticación, Usuarios, Subvenciones, Expedientes, Clientes, Contactos, SSO legacy). No cubre otras áreas del producto FANDIT (Buscador web, Asistente IA, Alertas, Automatizaciones, etc.) más allá de lo que se expone vía esta API.
+Este documento reúne en un solo archivo continuo toda la documentación técnica de la API REST v2 de FANDIT (y los endpoints legacy v1 de Single Sign-On), pensado para ser leído de un tirón por un LLM sin depender de navegación entre páginas. Cubre: autenticación, manejo de errores, paginación, y la referencia completa de los 51 endpoints agrupados por bloque funcional (Filtros, Autenticación, Usuarios, Subvenciones, Expedientes, Clientes, Contactos, SSO legacy). No cubre otras áreas del producto FANDIT (Buscador web, Asistente IA, Alertas, Automatizaciones, etc.) más allá de lo que se expone vía esta API.
 
 ## URLs base
 
@@ -34,6 +34,7 @@ Salvo que se indique lo contrario en la ficha de un endpoint concreto, estos son
 - **401** — La API key falta o no es válida. Revisa la cabecera `Authorization` y que lleve el prefijo `Token`.
 - **403** — Dependiendo del endpoint: el token es del tipo que no corresponde (se necesita token de experto y se envió uno de usuario, o viceversa), o el token es válido pero la cuenta no tiene créditos suficientes para ese endpoint concreto.
 - **404** — El recurso no existe. Ojo: en los endpoints de detalle de subvención (`fund-details`), un 404 no siempre significa que el id/slug esté mal escrito — esos endpoints solo cubren convocatorias **activas**; una convocatoria histórica/ya resuelta da 404 ahí aunque el identificador sea perfectamente válido (para esas, usar los endpoints de concesiones).
+- **409** — Solo en contactos: ya existe un contacto con ese correo, o el cambio de contacto principal necesita confirmación (`requires_confirmation`; se repite con `confirm: true`).
 - **502** — Solo en `POST /api/v2/funds/chatbot/` (el servicio externo de chatbot no devolvió una respuesta JSON válida) y en `POST /api/v2/fund-minimis-by-nif/` (no se ha podido consultar BDNS; `code: "bdns_unavailable"`). Es un fallo temporal de un servicio externo: se puede reintentar más tarde.
 
 
@@ -41,7 +42,7 @@ Salvo que se indique lo contrario en la ficha de un endpoint concreto, estos son
 
 Todos los listados paginados de la API (incluidos los del bloque Subvenciones que usan `requestData`: `GET /funds/`, `GET /funds/concessions/beneficiaries*`) usan el mismo esquema: el parámetro `page` va como query param independiente en la URL (empieza en `1`), **no** dentro del JSON de `requestData`. La respuesta trae `count`, `next`, `previous` y `results`.
 
-El tamaño de página se ajusta con `page_size`, que también va como query param independiente (fuera de `requestData`, igual que `page`): en `GET /funds/` son 20 resultados por defecto y como máximo 200; en `GET /funds/concessions/beneficiaries*`, 500 filas por defecto y como máximo 1000.
+El tamaño de página se ajusta con `page_size`, que también va como query param independiente (fuera de `requestData`, igual que `page`): en `GET /funds/` son 20 resultados por defecto y como máximo 200; en `GET /funds/concessions/beneficiaries*`, 500 filas por defecto y como máximo 1000; en `GET /contacts/`, 25 por defecto y como máximo 100.
 
 `GET /funds/fund-related/{id}/` no está paginado: devuelve un array plano con todos los resultados.
 
@@ -390,93 +391,38 @@ curl --request GET \
   "id": 542,
   "first_name": "Carlos",
   "last_name": "Ruiz",
-  "username": "carlos.ruiz",
+  "email": "carlos.ruiz@example.com",
   "phone": "+34600000005",
-  "business_name": "Consultora Ayudas y Subvenciones S.L.",
-  "profile_avatar": "https://fandit-media.s3.amazonaws.com/experts/avatars/542.jpg",
-  "profile_avatar_thumbnail": "https://fandit-media.s3.amazonaws.com/experts/avatars/542_thumb.jpg",
-  "communities": [
-    {
-      "id": 1,
-      "name": "Andalucía"
-    },
-    {
-      "id": 13,
-      "name": "Madrid"
-    }
+  "communities_list": [
+    1,
+    13
   ],
-  "provinces": [
-    {
-      "id": 28,
-      "name": "Madrid"
-    },
-    {
-      "id": 41,
-      "name": "Sevilla"
-    }
+  "provinces_list": [
+    28,
+    41
   ],
-  "actions": [
-    {
-      "id": 3,
-      "name": "Digitalización"
-    },
-    {
-      "id": 7,
-      "name": "Internacionalización"
-    }
+  "fund_types_list": [
+    1,
+    4
   ],
-  "action_items": [
-    {
-      "id": 12,
-      "name": "Implantación de ERP"
-    }
+  "region_types_list": [
+    1
   ],
-  "applicant_types": [
-    {
-      "id": 2,
-      "name": "Pyme"
-    }
+  "expert_types_list": [
+    2
   ],
-  "fund_types": [
-    {
-      "id": 1,
-      "name": "Subvención"
-    },
-    {
-      "id": 4,
-      "name": "Préstamo"
-    }
+  "solution_types_list": [
+    1
   ],
-  "region_types": [
-    {
-      "id": 1,
-      "name": "Nacional"
-    }
-  ],
-  "activities": [
-    {
-      "id": 15,
-      "name": "Industria"
-    }
-  ],
-  "expert_types": [
-    {
-      "id": 2,
-      "name": "Consultoría"
-    }
-  ],
-  "solution_types": [
-    {
-      "id": 1,
-      "name": "Gestión de ayudas"
-    }
-  ],
-  "is_super_expert": true,
   "groups": [
     "Expert"
   ],
-  "permissions": [],
-  "active_custom_forms": 4,
+  "marketplace_name": "Consultora Ayudas y Subvenciones",
+  "title": "Consultor senior en subvenciones públicas",
+  "experience": "Más de 10 años gestionando ayudas y subvenciones para pymes.",
+  "services": "Diagnóstico de ayudas, tramitación y justificación de subvenciones.",
+  "areas": "Digitalización, Internacionalización, I+D+i",
+  "extra_info": "Colegiado en el Colegio de Economistas de Madrid.",
   "marketplace_membership": {
     "id": 2,
     "name": "Premium",
@@ -485,60 +431,21 @@ curl --request GET \
     "leads_etg": true,
     "priority": 1
   },
-  "integrations": [
-    {
-      "id": 9,
-      "extension_name": "CRM Sync",
-      "handler_name": "crm_sync_handler",
-      "url_api": null,
-      "created_at": "2025-02-10T09:30:00Z",
-      "updated_at": "2026-06-15T11:12:00Z",
-      "is_active": true,
-      "extension": 3
-    }
-  ],
-  "platforms_with_billing_access": [
-    "FANDIT"
-  ],
   "marketplace_partners_info": [
     {
-      "name": "FANDIT Marketplace",
-      "schema": "https",
-      "url": "marketplace.fandit.es"
+      "name": "FANDIT",
+      "schema": "api",
+      "url": "https://fandit.es/marketplace/detalles-proveedor/542"
     }
   ],
-  "email": "carlos.ruiz@example.com",
-  "website": "https://consultora-ayudas.es",
-  "contact_email": "contacto@example.com",
-  "profile_image": "https://fandit-media.s3.amazonaws.com/experts/profile/542.jpg",
-  "title": "Consultor senior en subvenciones públicas",
-  "experience": "Más de 10 años gestionando ayudas y subvenciones para pymes.",
-  "services": "Diagnóstico de ayudas, tramitación y justificación de subvenciones.",
-  "areas": "Digitalización, Internacionalización, I+D+i",
-  "extra_info": "Colegiado en el Colegio de Economistas de Madrid.",
-  "marketplace_visibility": true,
-  "marketplace_name": "Consultora Ayudas y Subvenciones",
-  "slug": "consultora-ayudas-y-subvenciones",
-  "assessment": 5,
-  "status": 1,
-  "daily_downloaded_instructions": [
-    12,
-    8,
+  "actions_v2_list": [
+    12
+  ],
+  "activities_v2_list": [
     15
   ],
-  "monthly_downloaded_instructions": [
-    340,
-    298
-  ],
-  "custom_forms_available": 6,
-  "access_ecosystem": 1,
-  "partners_with_user": [
-    "FANDIT"
-  ],
-  "workflow_funds": [
-    101,
-    102,
-    205
+  "applicant_types_v2_list": [
+    2
   ]
 }
 ```
@@ -590,93 +497,38 @@ curl --request POST \
     "id": 542,
     "first_name": "Carlos",
     "last_name": "Ruiz",
-    "username": "carlos.ruiz",
+    "email": "carlos.ruiz@example.com",
     "phone": "+34600000005",
-    "business_name": "Consultora Ayudas y Subvenciones S.L.",
-    "profile_avatar": "https://fandit-media.s3.amazonaws.com/experts/avatars/542.jpg",
-    "profile_avatar_thumbnail": "https://fandit-media.s3.amazonaws.com/experts/avatars/542_thumb.jpg",
-    "communities": [
-      {
-        "id": 1,
-        "name": "Andalucía"
-      },
-      {
-        "id": 13,
-        "name": "Madrid"
-      }
+    "communities_list": [
+      1,
+      13
     ],
-    "provinces": [
-      {
-        "id": 28,
-        "name": "Madrid"
-      },
-      {
-        "id": 41,
-        "name": "Sevilla"
-      }
+    "provinces_list": [
+      28,
+      41
     ],
-    "actions": [
-      {
-        "id": 3,
-        "name": "Digitalización"
-      },
-      {
-        "id": 7,
-        "name": "Internacionalización"
-      }
+    "fund_types_list": [
+      1,
+      4
     ],
-    "action_items": [
-      {
-        "id": 12,
-        "name": "Implantación de ERP"
-      }
+    "region_types_list": [
+      1
     ],
-    "applicant_types": [
-      {
-        "id": 2,
-        "name": "Pyme"
-      }
+    "expert_types_list": [
+      2
     ],
-    "fund_types": [
-      {
-        "id": 1,
-        "name": "Subvención"
-      },
-      {
-        "id": 4,
-        "name": "Préstamo"
-      }
+    "solution_types_list": [
+      1
     ],
-    "region_types": [
-      {
-        "id": 1,
-        "name": "Nacional"
-      }
-    ],
-    "activities": [
-      {
-        "id": 15,
-        "name": "Industria"
-      }
-    ],
-    "expert_types": [
-      {
-        "id": 2,
-        "name": "Consultoría"
-      }
-    ],
-    "solution_types": [
-      {
-        "id": 1,
-        "name": "Gestión de ayudas"
-      }
-    ],
-    "is_super_expert": true,
     "groups": [
       "Expert"
     ],
-    "permissions": [],
-    "active_custom_forms": 4,
+    "marketplace_name": "Consultora Ayudas y Subvenciones",
+    "title": "Consultor senior en subvenciones públicas",
+    "experience": "Más de 10 años gestionando ayudas y subvenciones para pymes.",
+    "services": "Diagnóstico de ayudas, tramitación y justificación de subvenciones.",
+    "areas": "Digitalización, Internacionalización, I+D+i",
+    "extra_info": "Colegiado en el Colegio de Economistas de Madrid.",
     "marketplace_membership": {
       "id": 2,
       "name": "Premium",
@@ -685,60 +537,21 @@ curl --request POST \
       "leads_etg": true,
       "priority": 1
     },
-    "integrations": [
-      {
-        "id": 9,
-        "extension_name": "CRM Sync",
-        "handler_name": "crm_sync_handler",
-        "url_api": null,
-        "created_at": "2025-02-10T09:30:00Z",
-        "updated_at": "2026-06-15T11:12:00Z",
-        "is_active": true,
-        "extension": 3
-      }
-    ],
-    "platforms_with_billing_access": [
-      "FANDIT"
-    ],
     "marketplace_partners_info": [
       {
-        "name": "FANDIT Marketplace",
-        "schema": "https",
-        "url": "marketplace.fandit.es"
+        "name": "FANDIT",
+        "schema": "api",
+        "url": "https://fandit.es/marketplace/detalles-proveedor/542"
       }
     ],
-    "email": "carlos.ruiz@example.com",
-    "website": "https://consultora-ayudas.es",
-    "contact_email": "contacto@example.com",
-    "profile_image": "https://fandit-media.s3.amazonaws.com/experts/profile/542.jpg",
-    "title": "Consultor senior en subvenciones públicas",
-    "experience": "Más de 10 años gestionando ayudas y subvenciones para pymes.",
-    "services": "Diagnóstico de ayudas, tramitación y justificación de subvenciones.",
-    "areas": "Digitalización, Internacionalización, I+D+i",
-    "extra_info": "Colegiado en el Colegio de Economistas de Madrid.",
-    "marketplace_visibility": true,
-    "marketplace_name": "Consultora Ayudas y Subvenciones",
-    "slug": "consultora-ayudas-y-subvenciones",
-    "assessment": 5,
-    "status": 1,
-    "daily_downloaded_instructions": [
-      12,
-      8,
+    "actions_v2_list": [
+      12
+    ],
+    "activities_v2_list": [
       15
     ],
-    "monthly_downloaded_instructions": [
-      340,
-      298
-    ],
-    "custom_forms_available": 6,
-    "access_ecosystem": 1,
-    "partners_with_user": [
-      "FANDIT"
-    ],
-    "workflow_funds": [
-      101,
-      102,
-      205
+    "applicant_types_v2_list": [
+      2
     ]
   }
 }
@@ -791,19 +604,19 @@ curl --request GET \
     28,
     41
   ],
-  "applicants_list": [
+  "applicants_v2_list": [
     2,
     5
   ],
   "region_types_list": [
     1
   ],
-  "actions_list": [
+  "actions_v2_list": [
     3,
     7,
     12
   ],
-  "activities_list": [
+  "activities_v2_list": [
     15,
     22
   ],
@@ -881,19 +694,19 @@ curl --request POST \
       28,
       41
     ],
-    "applicants_list": [
+    "applicants_v2_list": [
       2,
       5
     ],
     "region_types_list": [
       1
     ],
-    "actions_list": [
+    "actions_v2_list": [
       3,
       7,
       12
     ],
-    "activities_list": [
+    "activities_v2_list": [
       15,
       22
     ],
@@ -1207,104 +1020,106 @@ curl --request GET \
   "count": 2,
   "next": null,
   "previous": null,
-  "results": [
-    {
-      "id": 10482,
-      "email": "usuario@example.com",
-      "username": "usuario_empresa",
-      "first_name": "Laura",
-      "last_name": "Gómez",
-      "platform": "fandit",
-      "is_active": true,
-      "communities_list": [
-        1,
-        8
-      ],
-      "provinces_list": [
-        28,
-        8
-      ],
-      "applicants_list": [
-        1,
-        2
-      ],
-      "region_types_list": [
-        1
-      ],
-      "actions_list": [
-        1,
-        2,
-        3
-      ],
-      "activities_list": [
-        4
-      ],
-      "general_notifications": true,
-      "distributor": "FANDIT",
-      "business_name": "Empresa Ejemplo SL",
-      "phone": "600000000",
-      "fund_types_list": [
-        1,
-        2
-      ],
-      "origins_list": [
-        1
-      ],
-      "groups_data": [
-        {
-          "id": 1,
-          "name": "Administradores"
-        },
-        {
-          "id": 2,
-          "name": "Gestores"
-        }
-      ]
-    },
-    {
-      "id": 10501,
-      "email": "contacto@example.com",
-      "username": "innovatech_sl",
-      "first_name": "Carlos",
-      "last_name": "Fernández",
-      "platform": "fandit",
-      "is_active": true,
-      "communities_list": [
-        10
-      ],
-      "provinces_list": [
-        46
-      ],
-      "applicants_list": [
-        1
-      ],
-      "region_types_list": [
-        2
-      ],
-      "actions_list": [
-        2
-      ],
-      "activities_list": [
-        6
-      ],
-      "general_notifications": false,
-      "distributor": "FANDIT",
-      "business_name": "Innovatech Soluciones SL",
-      "phone": "600000004",
-      "fund_types_list": [
-        3
-      ],
-      "origins_list": [
-        2
-      ],
-      "groups_data": [
-        {
-          "id": 2,
-          "name": "Gestores"
-        }
-      ]
-    }
-  ]
+  "results": {
+    "users": [
+      {
+        "id": 10482,
+        "email": "usuario@example.com",
+        "username": "usuario_empresa",
+        "first_name": "Laura",
+        "last_name": "Gómez",
+        "platform": "fandit",
+        "is_active": true,
+        "communities_list": [
+          1,
+          8
+        ],
+        "provinces_list": [
+          28,
+          8
+        ],
+        "applicants_v2_list": [
+          1,
+          2
+        ],
+        "region_types_list": [
+          1
+        ],
+        "actions_v2_list": [
+          1,
+          2,
+          3
+        ],
+        "activities_v2_list": [
+          4
+        ],
+        "general_notifications": true,
+        "distributor": "FANDIT",
+        "business_name": "Empresa Ejemplo SL",
+        "phone": "600000000",
+        "fund_types_list": [
+          1,
+          2
+        ],
+        "origins_list": [
+          1
+        ],
+        "groups_data": [
+          {
+            "id": 1,
+            "name": "Administradores"
+          },
+          {
+            "id": 2,
+            "name": "Gestores"
+          }
+        ]
+      },
+      {
+        "id": 10501,
+        "email": "contacto@example.com",
+        "username": "innovatech_sl",
+        "first_name": "Carlos",
+        "last_name": "Fernández",
+        "platform": "fandit",
+        "is_active": true,
+        "communities_list": [
+          10
+        ],
+        "provinces_list": [
+          46
+        ],
+        "applicants_v2_list": [
+          1
+        ],
+        "region_types_list": [
+          2
+        ],
+        "actions_v2_list": [
+          2
+        ],
+        "activities_v2_list": [
+          6
+        ],
+        "general_notifications": false,
+        "distributor": "FANDIT",
+        "business_name": "Innovatech Soluciones SL",
+        "phone": "600000004",
+        "fund_types_list": [
+          3
+        ],
+        "origins_list": [
+          2
+        ],
+        "groups_data": [
+          {
+            "id": 2,
+            "name": "Gestores"
+          }
+        ]
+      }
+    ]
+  }
 }
 ```
 
@@ -1341,10 +1156,10 @@ Petición para crear un nuevo usuario.
 | `general_notifications` | boolean | No | Recibir notificaciones generales. |
 | `communities` | array[integer] | No | Comunidades de interes del usuario. |
 | `provinces` | array[integer] | No | Provincias de interes del usuario. |
-| `applicants` | array[integer] | No | Tipo de solicitante del usuario. |
+| `applicants_v2` | array[integer] | No | Tipo de solicitante del usuario. |
 | `region_types` | array[integer] | No | Regiones de interes del usuario. |
-| `action_items` | array[integer] | No | Acción a llevar a cabo por el usuario. |
-| `activities` | array[integer] | No | Sector económico del usuario. |
+| `actions_v2` | array[integer] | No | Acción a llevar a cabo por el usuario. |
+| `activities_v2` | array[integer] | No | Sector económico del usuario. |
 | `fund_types` | array[integer] | No | Tipo de ayuda. |
 | `origins` | array[integer] | No | Origen de los fondos. |
 
@@ -1355,7 +1170,7 @@ Petición para crear un nuevo usuario.
 ```bash
 curl --request POST \
   --url 'https://api.fandit.es/api/v2/users/' \
-  --data '{"email":"nuevo.usuario@example.com","password":"TU_CONTRASEÑA","username":"nuevo_usuario","first_name":"Marta","last_name":"Ruiz","business_name":"Consultora Ejemplo SL","phone":"600000003","distributor":"FANDIT","general_notifications":true,"communities":[1],"provinces":[28],"applicants":[1],"region_types":[1],"action_items":[1],"activities":[3],"fund_types":[1],"origins":[1]}' \
+  --data '{"email":"nuevo.usuario@example.com","password":"TU_CONTRASEÑA","username":"nuevo_usuario","first_name":"Marta","last_name":"Ruiz","business_name":"Consultora Ejemplo SL","phone":"600000003","distributor":"FANDIT","general_notifications":true,"communities":[1],"provinces":[28],"applicants_v2":[1],"region_types":[1],"actions_v2":[1],"activities_v2":[3],"fund_types":[1],"origins":[1]}' \
   --header 'Authorization: Token TU_API_KEY'
 ```
 
@@ -1382,16 +1197,16 @@ curl --request POST \
   "provinces_list": [
     28
   ],
-  "applicants_list": [
+  "applicants_v2_list": [
     1
   ],
   "region_types_list": [
     1
   ],
-  "action_items_list": [
+  "actions_v2_list": [
     1
   ],
-  "activities_list": [
+  "activities_v2_list": [
     3
   ],
   "fund_types_list": [
@@ -1510,19 +1325,19 @@ curl --request GET \
     28,
     8
   ],
-  "applicants_list": [
+  "applicants_v2_list": [
     1,
     2
   ],
   "region_types_list": [
     1
   ],
-  "action_items_list": [
+  "actions_v2_list": [
     1,
     2,
     3
   ],
-  "activities_list": [
+  "activities_v2_list": [
     4
   ],
   "fund_types_list": [
@@ -1585,10 +1400,10 @@ Petición para actualizar los datos de un usuario específico. `PUT` también es
 | `general_notifications` | boolean | No | Recibir notificaciones generales. |
 | `communities` | array[integer] | No | Comunidades de interes del usuario. |
 | `provinces` | array[integer] | No | Provincias de interes del usuario. |
-| `applicants` | array[integer] | No | Tipo de solicitante del usuario. |
+| `applicants_v2` | array[integer] | No | Tipo de solicitante del usuario. |
 | `region_types` | array[integer] | No | Regiones de interes del usuario. |
-| `action_items` | array[integer] | No | Acción a llevar a cabo por el usuario. |
-| `activities` | array[integer] | No | Sector económico del usuario. |
+| `actions_v2` | array[integer] | No | Acción a llevar a cabo por el usuario. |
+| `activities_v2` | array[integer] | No | Sector económico del usuario. |
 | `fund_types` | array[integer] | No | Tipo de ayuda. |
 | `origins` | array[integer] | No | Origen de los fondos. |
 
@@ -1628,19 +1443,19 @@ curl --request PATCH \
     28,
     8
   ],
-  "applicants_list": [
+  "applicants_v2_list": [
     1,
     2
   ],
   "region_types_list": [
     1
   ],
-  "action_items_list": [
+  "actions_v2_list": [
     1,
     2,
     3
   ],
-  "activities_list": [
+  "activities_v2_list": [
     4
   ],
   "fund_types_list": [
@@ -2864,6 +2679,8 @@ curl --request POST \
 **Notas de errores específicas de este endpoint:**
 
 
+- `400`: hay que enviar `new_status_group` y `new_status`. Con uno solo no se actualiza nada.
+
 
 
 ---
@@ -3129,24 +2946,36 @@ curl --request GET \
       "status": 1,
       "platform_data": {
         "id": 2,
-        "name": "FANDIT"
+        "client": "Marca Ejemplo",
+        "slug": "marca-ejemplo"
       },
       "nif": "B12345678",
       "business_name": "Innovatech Soluciones SL",
-      "email": "contacto@example.com",
-      "phone": null,
       "reference": null,
       "notes": null,
-      "province": [
-        28
-      ],
+      "province": 28,
       "address": "Calle Alcalá 120, 3ºB",
       "postal_code": "28009",
       "location": "Madrid",
       "legal_representative_name": "Carlos Ruiz Gómez",
       "legal_representative_nif": "12345678Z",
       "legal_representation_type": "Administrador único",
-      "contacts": "Carlos Ruiz Gómez - 600000001",
+      "contacts": [
+        {
+          "id": 27,
+          "name": "Carlos Ruiz Gómez",
+          "email": "carlos.ruiz@example.com",
+          "phones": [
+            {
+              "type": "mobile",
+              "phone": "600000001"
+            }
+          ],
+          "role": "Administrador",
+          "notes": "",
+          "is_main": true
+        }
+      ],
       "cnaes": [
         6201,
         6202
@@ -3155,11 +2984,11 @@ curl --request GET \
         28,
         8
       ],
-      "applicant_types": [
+      "applicant_types_v2": [
         1,
         3
       ],
-      "action_items": [
+      "actions_v2": [
         1,
         2
       ],
@@ -3183,34 +3012,46 @@ curl --request GET \
       "status": 1,
       "platform_data": {
         "id": 2,
-        "name": "FANDIT"
+        "client": "Marca Ejemplo",
+        "slug": "marca-ejemplo"
       },
       "nif": "44556677Q",
       "business_name": "Panadería Hermanos Soler",
-      "email": "info@example.com",
-      "phone": null,
       "reference": "REF-2024-0198",
       "notes": "Cliente interesado en ayudas de digitalización",
-      "province": [
-        8
-      ],
+      "province": 8,
       "address": "Avinguda Diagonal 455",
       "postal_code": "08036",
       "location": "Barcelona",
       "legal_representative_name": "Marta Soler Puig",
       "legal_representative_nif": "87654321X",
       "legal_representation_type": "Autónomo",
-      "contacts": "Marta Soler Puig - 600000005",
+      "contacts": [
+        {
+          "id": 34,
+          "name": "Marta Soler Puig",
+          "email": "marta.soler@example.com",
+          "phones": [
+            {
+              "type": "mobile",
+              "phone": "600000005"
+            }
+          ],
+          "role": "Titular",
+          "notes": "",
+          "is_main": true
+        }
+      ],
       "cnaes": [
         1071
       ],
       "provinces_to_work": [
         8
       ],
-      "applicant_types": [
+      "applicant_types_v2": [
         2
       ],
-      "action_items": [
+      "actions_v2": [
         3
       ],
       "employees_quantity": 6,
@@ -3247,8 +3088,24 @@ Petición crear un nuevo cliente.
 |---|---|---|---|
 | `nif` | string | Sí | NIF/CIF del cliente. |
 | `business_name` | string | No | Nombre o razón social del cliente. |
-| `email` | string | No | Correo electrónico del cliente. |
-| `phone` | string | No | Teléfono del cliente. |
+| `platform` | integer | No | Id de la marca gris del cliente. Sin este parámetro, el cliente es de la marca blanca. |
+| `contacts` | array[object] | No | Lista de contactos del cliente. |
+
+
+**Campos de cada elemento de `contacts`:**
+
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `name` | string | Sí | Nombre del contacto. |
+| `email` | string | Sí | Correo electrónico del contacto. |
+| `phones` | array[object] | No | Lista de teléfonos, cada uno {type, phone}, con type mobile, landline o vacío. |
+| `role` | string | No | Cargo del contacto en el cliente. |
+| `notes` | string | No | Notas sobre el contacto en el cliente. |
+| `is_main` | boolean | No | Marca el contacto como principal. |
+
+- Solo un contacto puede ser el principal y no se pueden repetir correos. Sin `is_main`, el cliente queda sin contacto principal.
+- Si el correo ya es de un contacto de la marca, se asocia ese contacto.
 
 
 **Ejemplo de petición:**
@@ -3257,7 +3114,7 @@ Petición crear un nuevo cliente.
 ```bash
 curl --request POST \
   --url 'https://api.fandit.es/api/v2/clients/' \
-  --data '{"nif":"B98765432","business_name":"Talleres Mecánicos Rivas SL","email":"admin@example.com","phone":"600000006"}' \
+  --data '{"nif":"B98765432","business_name":"Talleres Mecánicos Rivas SL","contacts":[{"name":"Ana López","email":"ana@example.com","phones":[{"type":"mobile","phone":"600000000"}],"role":"Gerente","is_main":true}]}' \
   --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
 ```
 
@@ -3280,26 +3137,40 @@ curl --request POST \
   "status": 1,
   "platform_data": {
     "id": 2,
-    "name": "FANDIT"
+    "client": "Marca Ejemplo",
+    "slug": "marca-ejemplo"
   },
   "nif": "B98765432",
   "business_name": "Talleres Mecánicos Rivas SL",
-  "email": "admin@example.com",
-  "phone": "600000006",
   "reference": null,
   "notes": null,
-  "province": [],
+  "province": null,
   "address": "",
   "postal_code": "",
   "location": "",
   "legal_representative_name": "",
   "legal_representative_nif": "",
   "legal_representation_type": "",
-  "contacts": "",
+  "contacts": [
+    {
+      "id": 41,
+      "name": "Ana López",
+      "email": "ana@example.com",
+      "phones": [
+        {
+          "type": "mobile",
+          "phone": "600000000"
+        }
+      ],
+      "role": "Gerente",
+      "notes": "",
+      "is_main": true
+    }
+  ],
   "cnaes": [],
   "provinces_to_work": [],
-  "applicant_types": [],
-  "action_items": [],
+  "applicant_types_v2": [],
+  "actions_v2": [],
   "employees_quantity": null,
   "constitution_date": null,
   "last_year_billing": null,
@@ -3312,6 +3183,9 @@ curl --request POST \
 **Notas de errores específicas de este endpoint:**
 
 
+- `400`: si se envía `email`, `phone` o `name` no se guarda nada. Son datos de los contactos: van en `contacts`.
+- `400`: si un contacto lleva cualquier otra clave (por ejemplo `details`), si se repiten correos o si hay más de un principal.
+
 
 
 ---
@@ -3322,7 +3196,7 @@ curl --request POST \
 **Autenticación:** Token de experto
 
 
-Petición para compartir clientes con otros gestores.
+Petición para compartir clientes con otros gestores. Los contactos de cada cliente se comparten también con los gestores añadidos.
 
 
 **Cuerpo de la petición (JSON):**
@@ -3357,6 +3231,8 @@ curl --request POST \
 
 **Notas de errores específicas de este endpoint:**
 
+
+- `403`: si quien llama no ve alguno de los clientes de `client_ids`, responde `{"error": "...", "client_ids": [...]}` con esos clientes y no comparte ninguno.
 
 
 
@@ -3452,24 +3328,36 @@ curl --request GET \
   "status": 1,
   "platform_data": {
     "id": 2,
-    "name": "FANDIT"
+    "client": "Marca Ejemplo",
+    "slug": "marca-ejemplo"
   },
   "nif": "B12345678",
   "business_name": "Innovatech Soluciones SL",
-  "email": "contacto@example.com",
-  "phone": null,
   "reference": null,
   "notes": null,
-  "province": [
-    28
-  ],
+  "province": 28,
   "address": "Calle Alcalá 120, 3ºB",
   "postal_code": "28009",
   "location": "Madrid",
   "legal_representative_name": "Carlos Ruiz Gómez",
   "legal_representative_nif": "12345678Z",
   "legal_representation_type": "Administrador único",
-  "contacts": "Carlos Ruiz Gómez - 600000001",
+  "contacts": [
+    {
+      "id": 27,
+      "name": "Carlos Ruiz Gómez",
+      "email": "carlos.ruiz@example.com",
+      "phones": [
+        {
+          "type": "mobile",
+          "phone": "600000001"
+        }
+      ],
+      "role": "Administrador",
+      "notes": "",
+      "is_main": true
+    }
+  ],
   "cnaes": [
     6201,
     6202
@@ -3478,11 +3366,11 @@ curl --request GET \
     28,
     8
   ],
-  "applicant_types": [
+  "applicant_types_v2": [
     1,
     3
   ],
-  "action_items": [
+  "actions_v2": [
     1,
     2
   ],
@@ -3526,8 +3414,6 @@ Petición para actualizar los datos de un cliente específico. `PUT` también es
 |---|---|---|---|
 | `nif` | string | No | NIF/CIF del cliente. |
 | `business_name` | string | No | Nombre o razón social del cliente. |
-| `email` | string | No | Correo electrónico del cliente. |
-| `phone` | string | No | Teléfono del cliente. |
 | `public` | boolean | No | Cliente disponible para compartir con otros gestores. |
 | `status` | string | No | Estado del usuario. |
 | `address` | string | No | Dirección del cliente. |
@@ -3539,8 +3425,8 @@ Petición para actualizar los datos de un cliente específico. `PUT` también es
 | `province` | number | No | Provincia de la sede. |
 | `cnaes` | array[integer] | No | CNAE(s) del cliente. |
 | `provinces_to_work` | array[integer] | No | Provincias de interés del cliente. |
-| `applicant_types` | array[integer] | No | Tipo de solicitante. |
-| `action_items` | array[integer] | No | Acciones a llevar a cabo. |
+| `applicant_types_v2` | array[integer] | No | Tipo de solicitante. |
+| `actions_v2` | array[integer] | No | Acciones a llevar a cabo. |
 | `employees_quantity` | number | No | Cantidad de empleados. |
 | `constitution_date` | string | No | Fecha de constitución. |
 | `last_year_billing` | number | No | Facturación anual. |
@@ -3554,7 +3440,7 @@ Petición para actualizar los datos de un cliente específico. `PUT` también es
 ```bash
 curl --request PATCH \
   --url 'https://api.fandit.es/api/v2/clients/3021/' \
-  --data '{"business_name":"Innovatech Soluciones SL","phone":"600000007","public":true,"employees_quantity":22,"last_year_billing":920000,"investment_budget":150000}' \
+  --data '{"business_name":"Innovatech Soluciones SL","public":true,"employees_quantity":22,"last_year_billing":920000,"investment_budget":150000}' \
   --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
 ```
 
@@ -3578,24 +3464,36 @@ curl --request PATCH \
   "status": 1,
   "platform_data": {
     "id": 2,
-    "name": "FANDIT"
+    "client": "Marca Ejemplo",
+    "slug": "marca-ejemplo"
   },
   "nif": "B12345678",
   "business_name": "Innovatech Soluciones SL",
-  "email": "contacto@example.com",
-  "phone": "600000007",
   "reference": null,
   "notes": null,
-  "province": [
-    28
-  ],
+  "province": 28,
   "address": "Calle Alcalá 120, 3ºB",
   "postal_code": "28009",
   "location": "Madrid",
   "legal_representative_name": "Carlos Ruiz Gómez",
   "legal_representative_nif": "12345678Z",
   "legal_representation_type": "Administrador único",
-  "contacts": "Carlos Ruiz Gómez - 600000001",
+  "contacts": [
+    {
+      "id": 27,
+      "name": "Carlos Ruiz Gómez",
+      "email": "carlos.ruiz@example.com",
+      "phones": [
+        {
+          "type": "mobile",
+          "phone": "600000001"
+        }
+      ],
+      "role": "Administrador",
+      "notes": "",
+      "is_main": true
+    }
+  ],
   "cnaes": [
     6201,
     6202
@@ -3604,11 +3502,11 @@ curl --request PATCH \
     28,
     8
   ],
-  "applicant_types": [
+  "applicant_types_v2": [
     1,
     3
   ],
-  "action_items": [
+  "actions_v2": [
     1,
     2
   ],
@@ -3624,19 +3522,19 @@ curl --request PATCH \
 **Notas de errores específicas de este endpoint:**
 
 
+- `400`: si se envía `email`, `phone`, `name` o `contacts`. Los contactos del cliente se cambian en `clients/{client_id}/contacts/` y su nombre y sus teléfonos, en `contacts/{contact_id}/`.
+
 
 
 ---
 
 
-### Contactos
-
-#### Listado de contactos — `GET /api/v2/summary-topics/`
+#### Contactos de un cliente — `GET /api/v2/clients/{client_id}/contacts/`
 
 **Autenticación:** Token de experto
 
 
-Petición paginada para obtener todos los contactos registrados.
+Petición para obtener los contactos asociados a un cliente, con el principal primero.
 
 
 **Parámetros:**
@@ -3644,18 +3542,7 @@ Petición paginada para obtener todos los contactos registrados.
 
 | Nombre | Ubicación | Tipo | Obligatorio | Descripción |
 |---|---|---|---|---|
-| `page` | query | number | Sí | Página del listado a visualizar. |
-| `page_size` | query | number | Sí | Tamaño de la paginación (Obligatorio, máximo 200). |
-| `order` | query | string | No | Nombre de atributo por el que ordenar los resultados. |
-| `general_text` | query | string | No | Texto a buscar en todas las columnas. |
-| `email` | query | string | No | Correo electrónico a buscar. |
-| `company` | query | string | No | Nombre o razón social. |
-| `nif` | query | string | No | NIF/CIF. |
-| `start_date` | query | string | No | Fecha de último contacto (inicio de rango). |
-| `end_date` | query | string | No | Fecha de último contacto (fin de rango). |
-| `unregistered_users` | query | number | No | Contactos con usuario registrado o no. |
-| `provinces` | query | array[integer] | No | Provincia. |
-| `applicants` | query | array[integer] | No | Tipo de solicitante. |
+| `client_id` | path | integer | Sí | Identificador del cliente. |
 
 
 **Ejemplo de petición:**
@@ -3663,12 +3550,8 @@ Petición paginada para obtener todos los contactos registrados.
 
 ```bash
 curl --request GET \
-  --url 'https://api.fandit.es/api/v2/summary-topics/' \
-  --get \
-  --data-urlencode 'page=1' \
-  --data-urlencode 'page_size=20' \
-  --data-urlencode 'filters={"company":"innovatech"}' \
-  --header 'Authorization: Token TU_API_KEY'
+  --url 'https://api.fandit.es/api/v2/clients/5/contacts/' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
 ```
 
 
@@ -3677,72 +3560,34 @@ curl --request GET \
 
 ```json
 {
-  "count": 2,
-  "next": null,
-  "previous": null,
   "results": [
     {
-      "id": 3021,
-      "email": "contacto@example.com",
+      "id": 27,
       "name": "Ana López",
-      "company": "Empresa Ejemplo SL",
-      "cif": "B12345678",
-      "contact_type": 1,
-      "contact_type_label": "Solicitud web",
-      "user": 10482,
-      "contacts": 3,
-      "last_contact_date": "2026-07-28",
-      "created_at": "2026-06-15",
-      "lead_status": 3,
-      "lead_priority": 2,
-      "status_label": "Interés",
-      "priority_label": "Media",
-      "investment_capital": 150000,
-      "project_description": "Ampliación de planta de producción y digitalización de procesos",
-      "applicants": [
-        1
+      "email": "ana@example.com",
+      "phones": [
+        {
+          "type": "mobile",
+          "phone": "600000000"
+        }
       ],
-      "provinces": [
-        28
-      ],
-      "action_items": [
-        1,
-        2
-      ],
-      "cnaes": [
-        4321
-      ]
+      "role": "Gerente",
+      "notes": "",
+      "is_main": true
     },
     {
-      "id": 3045,
-      "email": "info@example.com",
-      "name": "Carlos Fernández",
-      "company": "Innovatech Soluciones SL",
-      "cif": "B87654321",
-      "contact_type": 2,
-      "contact_type_label": "Referido",
-      "user": 10501,
-      "contacts": 1,
-      "last_contact_date": "2026-08-02",
-      "created_at": "2026-08-01",
-      "lead_status": 1,
-      "lead_priority": 3,
-      "status_label": "Nuevo",
-      "priority_label": "Alta",
-      "investment_capital": 320000,
-      "project_description": "Implantación de sistema de energía solar fotovoltaica",
-      "applicants": [
-        2
+      "id": 31,
+      "name": "Luis Pérez",
+      "email": "luis@example.com",
+      "phones": [
+        {
+          "type": "landline",
+          "phone": "910000000"
+        }
       ],
-      "provinces": [
-        46
-      ],
-      "action_items": [
-        3
-      ],
-      "cnaes": [
-        4322
-      ]
+      "role": "Administración",
+      "notes": "",
+      "is_main": false
     }
   ]
 }
@@ -3757,12 +3602,127 @@ curl --request GET \
 ---
 
 
-#### Crear contacto — `POST /api/v2/summary-topics/`
+#### Añadir un contacto a un cliente — `POST /api/v2/clients/{client_id}/contacts/`
 
 **Autenticación:** Token de experto
 
 
-Petición crear un nuevo contacto.
+Petición para añadir un contacto a un cliente: uno que ya existe, con contact_id, o uno nuevo, con name y email. Responde 201 con la lista de contactos del cliente.
+
+
+**Parámetros:**
+
+
+| Nombre | Ubicación | Tipo | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `client_id` | path | integer | Sí | Identificador del cliente. |
+
+
+**Cuerpo de la petición (JSON):**
+
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `contact_id` | integer | No | Id de un contacto que ya existe. Obligatorio si no se envían name y email. |
+| `name` | string | No | Nombre del contacto nuevo. Obligatorio sin contact_id. |
+| `email` | string | No | Correo electrónico del contacto nuevo. Obligatorio sin contact_id. |
+| `phones` | array[object] | No | Lista de teléfonos, cada uno {type, phone}, con type mobile, landline o vacío. Solo para un contacto nuevo. |
+| `role` | string | No | Cargo del contacto en el cliente. |
+| `notes` | string | No | Notas sobre el contacto en el cliente. |
+| `is_main` | boolean | No | Marca el contacto como principal del cliente. |
+| `confirm` | boolean | No | Enviar true para repetir la petición cuando la API ha respondido 409 con requires_confirmation. |
+
+
+**Ejemplo de petición:**
+
+
+```bash
+curl --request POST \
+  --url 'https://api.fandit.es/api/v2/clients/5/contacts/' \
+  --data '{"name":"Luis Pérez","email":"luis@example.com","phones":[{"type":"landline","phone":"910000000"}],"role":"Administración"}' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
+```
+
+
+**Ejemplo de respuesta:**
+
+
+```json
+{
+  "results": [
+    {
+      "id": 27,
+      "name": "Ana López",
+      "email": "ana@example.com",
+      "phones": [
+        {
+          "type": "mobile",
+          "phone": "600000000"
+        }
+      ],
+      "role": "Gerente",
+      "notes": "",
+      "is_main": true
+    },
+    {
+      "id": 31,
+      "name": "Luis Pérez",
+      "email": "luis@example.com",
+      "phones": [
+        {
+          "type": "landline",
+          "phone": "910000000"
+        }
+      ],
+      "role": "Administración",
+      "notes": "",
+      "is_main": false
+    }
+  ]
+}
+```
+
+
+**Notas de errores específicas de este endpoint:**
+
+
+- `409`: al enviar name y email, ya existe un contacto con ese correo. Incluye contact_id si el gestor puede ver ese contacto.
+- `409` con requires_confirmation: el contacto principal actual tiene usuario y expedientes. No se hace nada hasta repetir la petición con confirm: true. Solo al enviar is_main: true.
+
+```json
+{
+  "error": "Confirma el cambio de contacto principal.",
+  "requires_confirmation": true,
+  "confirmation": {
+    "previous": {
+      "id": 27,
+      "name": "Ana López",
+      "email": "ana@example.com"
+    },
+    "workflows": 3
+  }
+}
+```
+
+
+
+---
+
+
+#### Cambiar el contacto principal — `POST /api/v2/clients/{client_id}/contacts/main/`
+
+**Autenticación:** Token de experto
+
+
+Petición para poner como principal del cliente al contacto con ese correo, que se crea si no existe. Responde 200 con la lista de contactos del cliente. El correo de un contacto no se edita: para cambiar el del cliente se pone otro contacto principal. El anterior sigue asociado al cliente.
+
+
+**Parámetros:**
+
+
+| Nombre | Ubicación | Tipo | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `client_id` | path | integer | Sí | Identificador del cliente. |
 
 
 **Cuerpo de la petición (JSON):**
@@ -3771,17 +3731,9 @@ Petición crear un nuevo contacto.
 | Campo | Tipo | Obligatorio | Descripción |
 |---|---|---|---|
 | `email` | string | Sí | Correo electrónico del contacto. |
-| `name` | string | No | Nombre. |
-| `company` | string | No | Nombre o razón social. |
-| `phone` | string | No | Teléfono. |
-| `lead_status` | number | No | Estado del contacto ( Nuevo = 1, Toma de contacto = 2, Interés = 3, En evolución = 4, No me interesa = 5, Contratado = 6, Cerrado = 7). |
-| `priority_status` | number | No | Prioridad del contacto (Baja = 1, Media = 2, Alta = 3). |
-| `investment_capital` | number | No | Inversión prevista. |
-| `project_description` | string | No | Descripción del proyecto. |
-| `applicants` | array[integer] | No | Tipo de solicitante. |
-| `provinces` | array[integer] | No | Provincia. |
-| `action_items` | array[integer] | No | Acciones a llevar a cabo. |
-| `cnaes` | array[integer] | No | CNAE(s) del contacto. |
+| `name` | string | No | Nombre del contacto, si se crea. |
+| `phones` | array[object] | No | Lista de teléfonos, cada uno {type, phone}, con type mobile, landline o vacío. Solo si el contacto se crea. |
+| `confirm` | boolean | No | Enviar true para repetir la petición cuando la API ha respondido 409 con requires_confirmation. |
 
 
 **Ejemplo de petición:**
@@ -3789,9 +3741,9 @@ Petición crear un nuevo contacto.
 
 ```bash
 curl --request POST \
-  --url 'https://api.fandit.es/api/v2/summary-topics/' \
-  --data '{"email":"nuevo.contacto@example.com","name":"Marta Ruiz","company":"Consultora Ejemplo SL","phone":"600000002","lead_status":1,"priority_status":1,"investment_capital":80000,"project_description":"Proyecto de digitalización comercial","applicants":[1],"provinces":[28],"action_items":[1],"cnaes":[4321]}' \
-  --header 'Authorization: Token TU_API_KEY'
+  --url 'https://api.fandit.es/api/v2/clients/5/contacts/main/' \
+  --data '{"email":"luis@example.com","name":"Luis Pérez","phones":[{"type":"landline","phone":"910000000"}]}' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
 ```
 
 
@@ -3800,34 +3752,35 @@ curl --request POST \
 
 ```json
 {
-  "id": 3102,
-  "email": "nuevo.contacto@example.com",
-  "name": "Marta Ruiz",
-  "company": "Consultora Ejemplo SL",
-  "cif": "B11223344",
-  "contact_type": 1,
-  "contact_type_label": "Solicitud web",
-  "user": null,
-  "contacts": 1,
-  "last_contact_date": "2026-08-10",
-  "created_at": "2026-08-10",
-  "lead_status": 1,
-  "lead_priority": 1,
-  "status_label": "Nuevo",
-  "priority_label": "Baja",
-  "investment_capital": 80000,
-  "project_description": "Proyecto de digitalización comercial",
-  "applicants": [
-    1
-  ],
-  "provinces": [
-    28
-  ],
-  "action_items": [
-    1
-  ],
-  "cnaes": [
-    4321
+  "results": [
+    {
+      "id": 31,
+      "name": "Luis Pérez",
+      "email": "luis@example.com",
+      "phones": [
+        {
+          "type": "landline",
+          "phone": "910000000"
+        }
+      ],
+      "role": "",
+      "notes": "",
+      "is_main": true
+    },
+    {
+      "id": 27,
+      "name": "Ana López",
+      "email": "ana@example.com",
+      "phones": [
+        {
+          "type": "mobile",
+          "phone": "600000000"
+        }
+      ],
+      "role": "Gerente",
+      "notes": "",
+      "is_main": false
+    }
   ]
 }
 ```
@@ -3836,90 +3789,34 @@ curl --request POST \
 **Notas de errores específicas de este endpoint:**
 
 
-
-
----
-
-
-#### Detalle del contacto — `GET /api/v2/summary-topics/{contact_id}/`
-
-**Autenticación:** Token de experto
-
-
-Petición paginada para obtener todos los contactos registrados.
-
-
-**Parámetros:**
-
-
-| Nombre | Ubicación | Tipo | Obligatorio | Descripción |
-|---|---|---|---|---|
-| `contact_id` | path | string | Sí | id del contacto a buscar. |
-
-
-**Ejemplo de petición:**
-
-
-```bash
-curl --request GET \
-  --url 'https://api.fandit.es/api/v2/summary-topics/3021/' \
-  --header 'Authorization: Token TU_API_KEY'
-```
-
-
-**Ejemplo de respuesta:**
-
+- `409` con requires_confirmation: el contacto principal actual tiene usuario y expedientes. No se hace nada hasta repetir la petición con confirm: true.
 
 ```json
 {
-  "id": 3021,
-  "email": "contacto@example.com",
-  "name": "Ana López",
-  "company": "Empresa Ejemplo SL",
-  "cif": "B12345678",
-  "contact_type": 1,
-  "contact_type_label": "Solicitud web",
-  "user": 10482,
-  "contacts": 3,
-  "last_contact_date": "2026-07-28",
-  "created_at": "2026-06-15",
-  "lead_status": 3,
-  "lead_priority": 2,
-  "status_label": "Interés",
-  "priority_label": "Media",
-  "investment_capital": 150000,
-  "project_description": "Ampliación de planta de producción y digitalización de procesos",
-  "applicants": [
-    1
-  ],
-  "provinces": [
-    28
-  ],
-  "action_items": [
-    1,
-    2
-  ],
-  "cnaes": [
-    4321
-  ]
+  "error": "Confirma el cambio de contacto principal.",
+  "requires_confirmation": true,
+  "confirmation": {
+    "previous": {
+      "id": 27,
+      "name": "Ana López",
+      "email": "ana@example.com"
+    },
+    "workflows": 3
+  }
 }
 ```
-
-
-**Notas de errores específicas de este endpoint:**
-
 
 
 
 ---
 
 
-#### Actualizar contacto — `PATCH /api/v2/summary-topics/{contact_id}/`
+#### Actualizar un contacto de un cliente — `PATCH /api/v2/clients/{client_id}/contacts/{contact_id}/`
 
 **Autenticación:** Token de experto
 
 
-Petición actualizar un contacto en específico.
+Petición para cambiar el cargo y las notas de un contacto en un cliente, o marcarlo como principal. Solo cambia lo que se envía. Responde 200 con la lista de contactos del cliente.
 
 
 **Parámetros:**
@@ -3927,7 +3824,8 @@ Petición actualizar un contacto en específico.
 
 | Nombre | Ubicación | Tipo | Obligatorio | Descripción |
 |---|---|---|---|---|
-| `contact_id` | path | string | Sí | Identificador del contacto a actualizar. |
+| `client_id` | path | integer | Sí | Identificador del cliente. |
+| `contact_id` | path | integer | Sí | Identificador del contacto. |
 
 
 **Cuerpo de la petición (JSON):**
@@ -3935,17 +3833,10 @@ Petición actualizar un contacto en específico.
 
 | Campo | Tipo | Obligatorio | Descripción |
 |---|---|---|---|
-| `name` | string | No | Nombre. |
-| `company` | string | No | Nombre o razón social. |
-| `phone` | string | No | Teléfono. |
-| `lead_status` | number | No | Estado del contacto ( Nuevo = 1, Toma de contacto = 2, Interés = 3, En evolución = 4, No me interesa = 5, Contratado = 6, Cerrado = 7). |
-| `priority_status` | number | No | Prioridad del contacto (Baja = 1, Media = 2, Alta = 3). |
-| `investment_capital` | number | No | Inversión prevista. |
-| `project_description` | string | No | Descripción del proyecto. |
-| `applicants` | array[integer] | No | Tipo de solicitante. |
-| `provinces` | array[integer] | No | Provincia. |
-| `action_items` | array[integer] | No | Acciones a llevar a cabo. |
-| `cnaes` | array[integer] | No | CNAE(s) del contacto. |
+| `role` | string | No | Cargo del contacto en el cliente. |
+| `notes` | string | No | Notas sobre el contacto en el cliente. |
+| `is_main` | boolean | No | Solo admite true: marca el contacto como principal del cliente. |
+| `confirm` | boolean | No | Enviar true para repetir la petición cuando la API ha respondido 409 con requires_confirmation. |
 
 
 **Ejemplo de petición:**
@@ -3953,9 +3844,9 @@ Petición actualizar un contacto en específico.
 
 ```bash
 curl --request PATCH \
-  --url 'https://api.fandit.es/api/v2/summary-topics/3021/' \
-  --data '{"lead_status":4,"priority_status":3,"investment_capital":175000,"action_items":[1,2,3]}' \
-  --header 'Authorization: Token TU_API_KEY'
+  --url 'https://api.fandit.es/api/v2/clients/5/contacts/31/' \
+  --data '{"role":"Responsable financiero","notes":"Prefiere el correo"}' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
 ```
 
 
@@ -3964,36 +3855,35 @@ curl --request PATCH \
 
 ```json
 {
-  "id": 3021,
-  "email": "contacto@example.com",
-  "name": "Ana López",
-  "company": "Empresa Ejemplo SL",
-  "cif": "B12345678",
-  "contact_type": 1,
-  "contact_type_label": "Solicitud web",
-  "user": 10482,
-  "contacts": 4,
-  "last_contact_date": "2026-08-09",
-  "created_at": "2026-06-15",
-  "lead_status": 4,
-  "lead_priority": 3,
-  "status_label": "En evolución",
-  "priority_label": "Alta",
-  "investment_capital": 175000,
-  "project_description": "Ampliación de planta de producción y digitalización de procesos",
-  "applicants": [
-    1
-  ],
-  "provinces": [
-    28
-  ],
-  "action_items": [
-    1,
-    2,
-    3
-  ],
-  "cnaes": [
-    4321
+  "results": [
+    {
+      "id": 27,
+      "name": "Ana López",
+      "email": "ana@example.com",
+      "phones": [
+        {
+          "type": "mobile",
+          "phone": "600000000"
+        }
+      ],
+      "role": "Gerente",
+      "notes": "",
+      "is_main": true
+    },
+    {
+      "id": 31,
+      "name": "Luis Pérez",
+      "email": "luis@example.com",
+      "phones": [
+        {
+          "type": "landline",
+          "phone": "910000000"
+        }
+      ],
+      "role": "Responsable financiero",
+      "notes": "Prefiere el correo",
+      "is_main": false
+    }
   ]
 }
 ```
@@ -4001,6 +3891,531 @@ curl --request PATCH \
 
 **Notas de errores específicas de este endpoint:**
 
+
+- `400`: si se envía email, name o phones. El correo no se edita; el nombre y los teléfonos se cambian en contacts/{contact_id}/. También con is_main: false: para cambiar de principal se marca otro contacto.
+- `409` con requires_confirmation: el contacto principal actual tiene usuario y expedientes. No se hace nada hasta repetir la petición con confirm: true.
+
+```json
+{
+  "error": "Confirma el cambio de contacto principal.",
+  "requires_confirmation": true,
+  "confirmation": {
+    "previous": {
+      "id": 27,
+      "name": "Ana López",
+      "email": "ana@example.com"
+    },
+    "workflows": 3
+  }
+}
+```
+
+
+
+---
+
+
+#### Quitar un contacto de un cliente — `DELETE /api/v2/clients/{client_id}/contacts/{contact_id}/`
+
+**Autenticación:** Token de experto
+
+
+Petición para quitar un contacto de un cliente. El contacto se conserva. Responde 204 sin contenido. Si era el principal, el cliente se queda sin contacto principal.
+
+
+**Parámetros:**
+
+
+| Nombre | Ubicación | Tipo | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `client_id` | path | integer | Sí | Identificador del cliente. |
+| `contact_id` | path | integer | Sí | Identificador del contacto. |
+| `confirm` | query | boolean | No | Enviar true para repetir la petición cuando la API ha respondido 409 con requires_confirmation. |
+
+
+**Ejemplo de petición:**
+
+
+```bash
+curl --request DELETE \
+  --url 'https://api.fandit.es/api/v2/clients/5/contacts/31/' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
+```
+
+
+**Ejemplo de respuesta:**
+
+
+`204` sin contenido.
+
+
+**Notas de errores específicas de este endpoint:**
+
+
+- `409` con requires_confirmation: el contacto principal actual tiene usuario y expedientes. No se hace nada hasta repetir la petición con ?confirm=true.
+
+```json
+{
+  "error": "Confirma el cambio de contacto principal.",
+  "requires_confirmation": true,
+  "confirmation": {
+    "previous": {
+      "id": 27,
+      "name": "Ana López",
+      "email": "ana@example.com"
+    },
+    "workflows": 3
+  }
+}
+```
+
+
+
+---
+
+
+### Contactos
+
+#### Listado de contactos — `GET /api/v2/contacts/`
+
+**Autenticación:** Token de experto
+
+
+Petición paginada para obtener los contactos que puede ver el gestor, con lo último modificado primero. counts trae cuántos contactos hay por origen con la búsqueda y la plataforma aplicadas.
+
+
+**Parámetros:**
+
+
+| Nombre | Ubicación | Tipo | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `page` | query | integer | No | Página del listado a visualizar. Por defecto, 1. |
+| `page_size` | query | integer | No | Tamaño de la paginación. Por defecto 25, máximo 100. |
+| `search` | query | string | No | Texto a buscar en el nombre y el correo del contacto, en sus clientes (razón social y NIF) y en los formularios que ha enviado (empresa y convocatoria). |
+| `origin` | query | string | No | Origen del contacto: clients (asociado a un cliente), forms (formulario de captación), requests (solicitud entrante) o manual (creado a mano). |
+| `platform` | query | string | No | partner para la marca blanca o el slug de una marca gris. Sin este parámetro devuelve los de todas. |
+
+
+**Ejemplo de petición:**
+
+
+```bash
+curl --request GET \
+  --url 'https://api.fandit.es/api/v2/contacts/' \
+  --get \
+  --data-urlencode 'page=1' \
+  --data-urlencode 'page_size=25' \
+  --data-urlencode 'search=ana' \
+  --data-urlencode 'origin=clients' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
+```
+
+
+**Ejemplo de respuesta:**
+
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "counts": {
+    "all": 1,
+    "clients": 1,
+    "forms": 0,
+    "requests": 0,
+    "manual": 1
+  },
+  "results": [
+    {
+      "id": 27,
+      "email": "ana@example.com",
+      "name": "Ana López",
+      "phones": [
+        {
+          "type": "mobile",
+          "phone": "600000000"
+        }
+      ],
+      "company": "",
+      "is_new": false,
+      "origins": {
+        "clients": [
+          {
+            "id": 5,
+            "name": "Empresa SL"
+          }
+        ],
+        "funds": [],
+        "requests": [],
+        "created_by": {
+          "id": 3,
+          "name": "Gestor"
+        }
+      },
+      "expert": {
+        "id": 3,
+        "name": "Gestor"
+      },
+      "platform": null,
+      "created_at": "2026-12-16T10:00:00+01:00",
+      "updated_at": "2026-12-16T10:00:00+01:00"
+    }
+  ]
+}
+```
+
+
+**Notas de errores específicas de este endpoint:**
+
+
+
+
+---
+
+
+#### Crear contacto — `POST /api/v2/contacts/`
+
+**Autenticación:** Token de experto
+
+
+Petición para crear un contacto y, si se envía client_id, asociarlo a un cliente. Responde 201 con la ficha del contacto.
+
+
+**Cuerpo de la petición (JSON):**
+
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `name` | string | Sí | Nombre del contacto. |
+| `email` | string | Sí | Correo electrónico del contacto. |
+| `phones` | array[object] | No | Lista de teléfonos, cada uno {type, phone}, con type mobile, landline o vacío. |
+| `platform_id` | integer | No | Id de la marca gris del contacto. Con client_id, el contacto toma la marca del cliente. |
+| `client_id` | integer | No | Id del cliente al que asociar el contacto. |
+| `role` | string | No | Cargo del contacto en el cliente. Solo con client_id. |
+| `notes` | string | No | Notas sobre el contacto en el cliente. Solo con client_id. |
+| `is_main` | boolean | No | Marca el contacto como principal del cliente. Solo con client_id. |
+| `confirm` | boolean | No | Enviar true para repetir la petición cuando la API ha respondido 409 con requires_confirmation. |
+
+
+**Ejemplo de petición:**
+
+
+```bash
+curl --request POST \
+  --url 'https://api.fandit.es/api/v2/contacts/' \
+  --data '{"name":"Ana López","email":"ana@example.com","phones":[{"type":"mobile","phone":"600000000"}],"client_id":5,"role":"Gerente","is_main":true}' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
+```
+
+
+**Ejemplo de respuesta:**
+
+
+```json
+{
+  "id": 27,
+  "email": "ana@example.com",
+  "name": "Ana López",
+  "phones": [
+    {
+      "type": "mobile",
+      "phone": "600000000"
+    }
+  ],
+  "company": "",
+  "is_new": false,
+  "origins": {
+    "clients": [
+      {
+        "id": 5,
+        "name": "Empresa SL"
+      }
+    ],
+    "funds": [],
+    "requests": [],
+    "created_by": {
+      "id": 3,
+      "name": "Gestor"
+    }
+  },
+  "expert": {
+    "id": 3,
+    "name": "Gestor"
+  },
+  "platform": null,
+  "created_at": "2026-12-16T10:00:00+01:00",
+  "updated_at": "2026-12-16T10:00:00+01:00",
+  "permissions": {
+    "can_edit": true,
+    "can_share": true,
+    "can_assign": false
+  },
+  "shared_with": [],
+  "clients": [
+    {
+      "id": 5,
+      "name": "Empresa SL",
+      "nif": "B00000000",
+      "role": "Gerente",
+      "notes": "",
+      "is_main": true
+    }
+  ],
+  "submissions": []
+}
+```
+
+
+**Notas de errores específicas de este endpoint:**
+
+
+- `409`: ya existe un contacto con ese correo. Incluye contact_id si el gestor puede ver ese contacto.
+- `409` con requires_confirmation: el contacto principal actual tiene usuario y expedientes. No se hace nada hasta repetir la petición con confirm: true. Solo al enviar client_id con is_main: true.
+
+```json
+{
+  "error": "Confirma el cambio de contacto principal.",
+  "requires_confirmation": true,
+  "confirmation": {
+    "previous": {
+      "id": 27,
+      "name": "Ana López",
+      "email": "ana@example.com"
+    },
+    "workflows": 3
+  }
+}
+```
+
+
+
+---
+
+
+#### Detalle del contacto — `GET /api/v2/contacts/{contact_id}/`
+
+**Autenticación:** Token de experto
+
+
+Petición para obtener la ficha de un contacto, con sus clientes y los formularios que ha enviado.
+
+
+**Parámetros:**
+
+
+| Nombre | Ubicación | Tipo | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `contact_id` | path | integer | Sí | Identificador del contacto. |
+
+
+**Ejemplo de petición:**
+
+
+```bash
+curl --request GET \
+  --url 'https://api.fandit.es/api/v2/contacts/27/' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
+```
+
+
+**Ejemplo de respuesta:**
+
+
+```json
+{
+  "id": 27,
+  "email": "ana@example.com",
+  "name": "Ana López",
+  "phones": [
+    {
+      "type": "mobile",
+      "phone": "600000000"
+    }
+  ],
+  "company": "Empresa SL",
+  "is_new": false,
+  "origins": {
+    "clients": [
+      {
+        "id": 5,
+        "name": "Empresa SL"
+      }
+    ],
+    "funds": [
+      {
+        "id": 1204,
+        "title": "Kit Digital Segmento III"
+      }
+    ],
+    "requests": [],
+    "created_by": {
+      "id": 3,
+      "name": "Gestor"
+    }
+  },
+  "expert": {
+    "id": 3,
+    "name": "Gestor"
+  },
+  "platform": null,
+  "created_at": "2026-12-16T10:00:00+01:00",
+  "updated_at": "2026-12-16T10:00:00+01:00",
+  "permissions": {
+    "can_edit": true,
+    "can_share": true,
+    "can_assign": false
+  },
+  "shared_with": [],
+  "clients": [
+    {
+      "id": 5,
+      "name": "Empresa SL",
+      "nif": "B00000000",
+      "role": "Gerente",
+      "notes": "",
+      "is_main": true
+    }
+  ],
+  "submissions": [
+    {
+      "id": 88,
+      "type": "capture",
+      "channel": "email",
+      "channel_label": "Correo",
+      "fund": {
+        "id": 1204,
+        "title": "Kit Digital Segmento III",
+        "summary": "Autónomos, Microempresas"
+      },
+      "submitted_at": "2026-12-16T09:30:00+01:00",
+      "fit": "yes",
+      "fit_label": "Encaja",
+      "fit_reason": "",
+      "company": "Empresa SL",
+      "locality": "Madrid",
+      "phone": "600000000",
+      "answers": [
+        {
+          "question": "¿Cuántos empleados tiene la empresa?",
+          "answer": "De 0 a 2"
+        }
+      ],
+      "archived": false
+    }
+  ]
+}
+```
+
+
+**Notas de errores específicas de este endpoint:**
+
+
+- `404`: el contacto no existe o el gestor no puede verlo.
+
+
+
+---
+
+
+#### Actualizar contacto — `PATCH /api/v2/contacts/{contact_id}/`
+
+**Autenticación:** Token de experto
+
+
+Petición para actualizar el nombre y los teléfonos de un contacto. Solo cambia lo que se envía.
+
+
+**Parámetros:**
+
+
+| Nombre | Ubicación | Tipo | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `contact_id` | path | integer | Sí | Identificador del contacto. |
+
+
+**Cuerpo de la petición (JSON):**
+
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `name` | string | No | Nombre del contacto. |
+| `phones` | array[object] | No | Lista de teléfonos, cada uno {type, phone}, con type mobile, landline o vacío. Sustituye la lista entera. |
+
+
+**Ejemplo de petición:**
+
+
+```bash
+curl --request PATCH \
+  --url 'https://api.fandit.es/api/v2/contacts/27/' \
+  --data '{"name":"Ana López García","phones":[{"type":"landline","phone":"910000000"}]}' \
+  --header 'Authorization: ExpertToken TU_EXPERT_TOKEN'
+```
+
+
+**Ejemplo de respuesta:**
+
+
+```json
+{
+  "id": 27,
+  "email": "ana@example.com",
+  "name": "Ana López García",
+  "phones": [
+    {
+      "type": "landline",
+      "phone": "910000000"
+    }
+  ],
+  "company": "",
+  "is_new": false,
+  "origins": {
+    "clients": [
+      {
+        "id": 5,
+        "name": "Empresa SL"
+      }
+    ],
+    "funds": [],
+    "requests": [],
+    "created_by": {
+      "id": 3,
+      "name": "Gestor"
+    }
+  },
+  "expert": {
+    "id": 3,
+    "name": "Gestor"
+  },
+  "platform": null,
+  "created_at": "2026-12-16T10:00:00+01:00",
+  "updated_at": "2026-12-16T12:15:00+01:00",
+  "permissions": {
+    "can_edit": true,
+    "can_share": true,
+    "can_assign": false
+  },
+  "shared_with": [],
+  "clients": [
+    {
+      "id": 5,
+      "name": "Empresa SL",
+      "nif": "B00000000",
+      "role": "Gerente",
+      "notes": "",
+      "is_main": true
+    }
+  ],
+  "submissions": []
+}
+```
+
+
+**Notas de errores específicas de este endpoint:**
+
+
+- `400`: si se envía email, role, notes o is_main. El correo de un contacto no se edita; el cargo, las notas y el principal se cambian en clients/{client_id}/contacts/{contact_id}/.
 
 
 
@@ -4027,5 +4442,7 @@ curl --request PATCH \
 | Saber qué documentación hay que aportar | `GET /funds/fund-required-documents/{id}/` |
 | Responder una pregunta abierta sobre una convocatoria concreta | `POST /funds/chatbot/` |
 | Evaluar estrategia / probabilidad de éxito de una solicitud | Combinar `fund-evaluation` **+** `fund-required-documents`, no solo el detalle |
+| Ver, añadir, quitar o elegir el principal de los contactos de un cliente | `clients/{client_id}/contacts/` (el nombre y los teléfonos, en `contacts/{contact_id}/`) |
+| Cambiar el correo de un cliente | `POST /clients/{client_id}/contacts/main/` con el correo nuevo: el de un contacto no se edita |
 | Gestionar usuarios, clientes, contactos o expedientes | Bloques correspondientes con **token de experto** |
 

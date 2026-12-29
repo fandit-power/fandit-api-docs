@@ -6,7 +6,7 @@ Especificación OpenAPI y documentación técnica de la API REST de [FANDIT](htt
 
 | Archivo | Descripción |
 |---|---|
-| [`openapi.yaml`](./openapi.yaml) / [`openapi.json`](./openapi.json) | Especificación OpenAPI 3.0.3 completa: 46 endpoints, parámetros, cuerpos de petición, respuestas y esquemas de autenticación. |
+| [`openapi.yaml`](./openapi.yaml) / [`openapi.json`](./openapi.json) | Especificación OpenAPI 3.0.3 completa: 51 endpoints, parámetros, cuerpos de petición, respuestas y esquemas de autenticación. |
 | [`llms-full.txt`](./llms-full.txt) | Documentación técnica completa en un único archivo continuo (autenticación, paginación, manejo de errores y referencia de cada endpoint con ejemplos reales de petición/respuesta). Pensado para ser leído de un tirón por un LLM o agente, sin depender de navegación entre páginas. |
 | [`swagger-ui.html`](./swagger-ui.html) | Visor interactivo de la API (Swagger UI) con el spec ya incrustado. Disponible online en [https://fandit-power.github.io/fandit-api-docs/swagger-ui.html](https://fandit-power.github.io/fandit-api-docs/swagger-ui.html); también se puede abrir directamente haciendo doble clic, sin necesidad de servidor. |
 
